@@ -1,0 +1,41 @@
+name: Release Pipeline
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Pobranie kodu z repozytorium
+        uses: actions/checkout@v4
+
+      - name: Konfiguracja CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Kompilacja programu w trybie Release
+        run: cmake --build build --config Release --target ABE
+
+      - name: Pakowanie pliku wykonywalnego do archiwum ZIP
+        shell: pwsh
+        run: |
+          $TAG = $env:GITHUB_REF_NAME
+          $ARCHIVE_NAME = "ABE-$TAG-windows.zip"
+          
+          New-Item -ItemType Directory -Force -Path paczka | Out-Null
+          Copy-Item -Path "build\Release\ABE.exe" -Destination "paczka\ABE.exe"
+          Compress-Archive -Path "paczka\*" -DestinationPath $ARCHIVE_NAME
+          
+          echo "ARCHIVE_NAME=$ARCHIVE_NAME" >> $env:GITHUB_ENV
+
+      - name: Publikacja wydania (GitHub Release)
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ARCHIVE_NAME }}
+          generate_release_notes: true
